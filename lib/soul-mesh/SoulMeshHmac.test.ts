@@ -98,3 +98,41 @@ test('N04 modern HMAC matches the N07 Go canonicalWire golden vector', () => {
   const signature = signSoulMeshRequest(message, vectorSecret, 'modern-vector-nonce');
   assert.equal(signature, '9908190dfafe13e022361feb38c8cd97dc6b148ca6765d1ae76cb44bb0ba6866');
 });
+
+test('N04 verifies the N07 Go-signed legacy response golden vector', () => {
+  const vectorSecret = '01234567890123456789012345678901';
+  const request: SoulMeshMessage = {
+    protocol: 'soul-mesh/1',
+    contractVersion: '1.1.0',
+    id: 'request-vector',
+    correlationId: 'modern-correlation',
+    source: 'N04',
+    target: 'N07',
+    kind: 'request',
+    capability: 'mesh.ping',
+    payload: {},
+    timestamp: 1790000000000,
+  };
+  const nonce = 'legacy-vector-nonce';
+  const response: SoulMeshMessage & { nonce: string; hmac: string } = {
+    protocol: 'soul-mesh/1',
+    contractVersion: '1.1.0',
+    id: 'legacy-vector-response',
+    correlationId: 'modern-correlation',
+    source: 'N07',
+    target: 'N04',
+    kind: 'response',
+    capability: 'mesh.ping',
+    payload: {
+      z: '<tag>&',
+      a: { '10': 'ten', '2': 'two', line: '\u2028' },
+      floatLarge: 1e6,
+      floatSmall: 1e-6,
+      floatNegative: -1e-5,
+    },
+    timestamp: 1790000000000,
+    nonce,
+    hmac: '5707129adddb6dc2a873e589158374a032688a765cbc4e105d9f7e8182bc1dbb',
+  };
+  assert.equal(verifySoulMeshResponse(request, response, vectorSecret, nonce, response.hmac, 1790000000000), true);
+});
