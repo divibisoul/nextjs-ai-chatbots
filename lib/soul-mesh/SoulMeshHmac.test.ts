@@ -94,6 +94,7 @@ test('N04 modern HMAC matches the N07 Go canonicalWire golden vector', () => {
     timestamp: 1790000000000,
     meta: { runtime: 'nextjs-ai-chatbots', transport: 'HTTP', encoding: 'json', version: '1.1.0', nonce: 'modern-vector-nonce' },
   };
+  console.log('N04_CANONICAL_DEBUG', canonicalModernMeshRequest(message, 'modern-vector-nonce'));
   const signature = signSoulMeshRequest(message, secret, 'modern-vector-nonce');
   assert.equal(signature, '9908190dfafe13e022361feb38c8cd97dc6b148ca6765d1ae76cb44bb0ba6866');
 });
