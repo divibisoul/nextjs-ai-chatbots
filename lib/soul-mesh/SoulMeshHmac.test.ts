@@ -73,3 +73,27 @@ test('N04 rejects HMAC keys shorter than the shared 32-byte minimum', () => {
     false,
   );
 });
+
+test('N04 modern HMAC matches the N07 Go canonicalWire golden vector', () => {
+  const message: SoulMeshMessage = {
+    protocol: 'soul-mesh/1',
+    contractVersion: '1.1.0',
+    id: 'modern-vector-1',
+    correlationId: 'modern-correlation',
+    source: 'N04',
+    target: 'N07',
+    kind: 'request',
+    capability: 'mesh.ping',
+    payload: {
+      z: '<tag>&',
+      a: { '10': 'ten', '2': 'two', line: '\\u2028' },
+      floatLarge: 1e6,
+      floatSmall: 1e-6,
+      floatNegative: -1e-5,
+    },
+    timestamp: 1790000000000,
+    meta: { runtime: 'nextjs-ai-chatbots', transport: 'HTTP', encoding: 'json', version: '1.1.0', nonce: 'modern-vector-nonce' },
+  };
+  const signature = signSoulMeshRequest(message, secret, 'modern-vector-nonce');
+  assert.equal(signature, '9908190dfafe13e022361feb38c8cd97dc6b148ca6765d1ae76cb44bb0ba6866');
+});
