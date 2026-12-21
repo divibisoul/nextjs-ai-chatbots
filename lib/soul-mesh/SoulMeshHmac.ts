@@ -1,45 +1,15 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { SoulMeshMessage } from './SoulMeshProtocol';
+import { canonicalModernMeshRequest, canonicalLegacyMeshResponse } from './GoCanonicalJson';
 
 const MAX_CLOCK_SKEW_MS = 30_000;
 
 function canonicalN07Request(message: SoulMeshMessage, nonce: string): string {
-  return JSON.stringify({
-    protocol: message.protocol,
-    contractVersion: message.contractVersion,
-    id: message.id,
-    correlationId: message.correlationId,
-    source: message.source,
-    target: message.target,
-    kind: message.kind,
-    capability: message.capability ?? '',
-    payload: message.payload,
-    timestamp: message.timestamp,
-    transport: message.meta?.transport,
-    meta: message.meta,
-    nonce,
-  });
+  return canonicalModernMeshRequest(message, nonce);
 }
 
-function canonicalLegacyResponse(
-  response: SoulMeshMessage,
-  nonce: string,
-): string {
-  return JSON.stringify({
-    version: '1.0',
-    contractVersion: response.contractVersion,
-    messageId: response.id,
-    source: response.source,
-    target: response.target,
-    timestamp: response.timestamp,
-    nonce,
-    correlationId: response.correlationId,
-    type: response.kind === 'error' ? 'ERROR' : 'TASK_RESULT',
-    payload: {
-      capability: response.capability ?? '',
-      payload: response.payload ?? {},
-    },
-  });
+function canonicalLegacyResponse(response: SoulMeshMessage, nonce: string): string {
+  return canonicalLegacyMeshResponse(response, nonce);
 }
 
 export function createSoulMeshNonce(): string {
