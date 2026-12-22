@@ -4,6 +4,7 @@ import {
   createSoulMeshNonce,
   signSoulMeshRequest,
   signSoulMeshResponse,
+  signCanonicalSoulMeshResponse,
   verifySoulMeshRequest,
   verifySoulMeshResponse,
 } from './SoulMeshHmac';
@@ -135,4 +136,17 @@ test('N04 verifies the N07 Go-signed legacy response golden vector', () => {
     hmac: '5707129adddb6dc2a873e589158374a032688a765cbc4e105d9f7e8182bc1dbb',
   };
   assert.equal(verifySoulMeshResponse(request, response, vectorSecret, nonce, response.hmac, 1790000000000), true);
+});
+
+test('N04 modern peer response uses the shared canonical Mesh response envelope', () => {
+  const message = request();
+  const payload = { nucleus: 'N04', status: 'online' };
+  const signed = signCanonicalSoulMeshResponse(message, payload, 'response', secret);
+  assert.equal(
+    verifySoulMeshRequest(signed.message, secret, signed.nonce, signed.hmac),
+    true,
+  );
+  assert.equal(signed.message.source, 'N04');
+  assert.equal(signed.message.target, 'N07');
+  assert.equal(signed.message.meta?.nonce, signed.nonce);
 });
