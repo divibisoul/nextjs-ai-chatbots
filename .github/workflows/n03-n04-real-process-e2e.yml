@@ -47,7 +47,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: divibisoul/nexus-aeternum-fusion
-          ref: e840bdc9ce225e2f33fc482a6299c48ee4d5aa2a
+          ref: e83b03db2cf6d3aa5f6e6bf50e98e9ff0d75d61e
           path: n03
           submodules: false
           persist-credentials: false
@@ -57,7 +57,7 @@ jobs:
         working-directory: n03
         run: bun install --no-save
       - name: Verify exact N03 source pin
-        run: test "$(git -C n03 rev-parse HEAD)" = "e840bdc9ce225e2f33fc482a6299c48ee4d5aa2a"
+        run: test "$(git -C n03 rev-parse HEAD)" = "e83b03db2cf6d3aa5f6e6bf50e98e9ff0d75d61e"
       - name: Bidirectional N03↔N04 real-process HTTP/HMAC E2E
         working-directory: n04
         env:
