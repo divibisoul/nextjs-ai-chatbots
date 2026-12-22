@@ -168,7 +168,9 @@ try {
   }
 
   const n04Driver = [
-    "import { sendTo } from './lib/soul-mesh/peer-client.ts';",
+    "const peerClientModule = await import('./lib/soul-mesh/peer-client.ts');",
+    "const sendTo = peerClientModule.sendTo ?? peerClientModule.default?.sendTo;",
+    "if (typeof sendTo !== 'function') throw new Error('N04_PEER_CLIENT_SEND_TO_EXPORT_MISSING: ' + Object.keys(peerClientModule).join(','));",
     "const result = await sendTo('N05', 'mesh.ping', { probe: 'N04_N05_REAL_PROCESS_PAIR' }, 8000, 1);",
     "if (result.kind !== 'response' || result.source !== 'N05' || result.target !== 'N04' || result.payload?.ok !== true || result.payload?.nucleus !== 'N05') throw new Error('N04_TO_N05_CONTRACT_OR_HMAC_FAILED: ' + JSON.stringify(result));",
     "console.log('N04_TO_N05_REAL_PROCESS_E2E_PASS ' + JSON.stringify({source:result.source,target:result.target,capability:result.capability,requestAuthentication:'HMAC-SHA256',responseAuthentication:'HMAC-SHA256',payload:result.payload}));",
@@ -179,7 +181,9 @@ try {
   }
 
   const n05Driver = [
-    "import { sendTo } from './lib/soul-mesh/peer-client.ts';",
+    "const peerClientModule = await import('./lib/soul-mesh/peer-client.ts');",
+    "const sendTo = peerClientModule.sendTo ?? peerClientModule.default?.sendTo;",
+    "if (typeof sendTo !== 'function') throw new Error('N05_PEER_CLIENT_SEND_TO_EXPORT_MISSING: ' + Object.keys(peerClientModule).join(','));",
     "const result = await sendTo('N04', 'mesh.ping', { probe: 'N05_N04_REAL_PROCESS_PAIR' }, 8000, 1);",
     "if (result.kind !== 'response' || result.source !== 'N04' || result.target !== 'N05' || result.payload?.ok !== true || result.payload?.nucleus !== 'N04') throw new Error('N05_TO_N04_CONTRACT_OR_HMAC_FAILED: ' + JSON.stringify(result));",
     "console.log('N05_TO_N04_REAL_PROCESS_E2E_PASS ' + JSON.stringify({source:result.source,target:result.target,capability:result.capability,requestAuthentication:'HMAC-SHA256',responseAuthentication:'HMAC-SHA256',payload:result.payload}));",
