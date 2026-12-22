@@ -21,6 +21,7 @@ const baseEnv = {
   ...process.env,
   NODE_ENV: 'production',
   AUTH_SECRET: process.env.AUTH_SECRET || 'ci-only-not-a-production-secret',
+  AUTH_TRUST_HOST: 'true',
   POSTGRES_URL: process.env.POSTGRES_URL || 'postgresql://soulmesh:soulmesh@127.0.0.1:5432/soulmesh',
   SOUL_MESH_HMAC_SECRET: secret,
   SOUL_MESH_TOKEN: randomBytes(32).toString('hex'),
