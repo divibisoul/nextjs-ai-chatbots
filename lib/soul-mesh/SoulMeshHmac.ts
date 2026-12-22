@@ -59,6 +59,38 @@ export function verifySoulMeshRequest(
   }
 }
 
+export function signCanonicalSoulMeshResponse(
+  request: SoulMeshMessage,
+  payload: unknown,
+  kind: 'response' | 'error',
+  secret: string,
+): { message: SoulMeshMessage & { nonce: string; hmac: string }; nonce: string; hmac: string } {
+  const nonce = createSoulMeshNonce();
+  const base: SoulMeshMessage = {
+    protocol: request.protocol,
+    contractVersion: request.contractVersion,
+    id: randomBytes(16).toString('hex'),
+    correlationId: request.correlationId,
+    source: request.target,
+    target: request.source,
+    kind,
+    capability: request.capability,
+    payload,
+    timestamp: Date.now(),
+    meta: {
+      runtime: 'nextjs-ai-chatbots',
+      transport: 'HTTP',
+      encoding: 'json',
+      version: request.contractVersion,
+      nonce,
+      traceId: request.meta?.traceId ?? request.correlationId,
+    },
+  };
+  const hmac = digest(canonicalN07Request({ ...base, nonce }, nonce), secret);
+  const message = { ...base, nonce, hmac };
+  return { message, nonce, hmac };
+}
+
 export function signSoulMeshResponse(
   request: SoulMeshMessage,
   payload: unknown,
