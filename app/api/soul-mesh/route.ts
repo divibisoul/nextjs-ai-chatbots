@@ -153,6 +153,7 @@ export async function POST(request: Request) {
           ok: true,
           nucleus: 'N04',
           handler: capability,
+          status: 'online',
           processedAt: Date.now(),
           runtime: 'nextjs-ai-chatbots',
           contractVersion: '1.1.0',
