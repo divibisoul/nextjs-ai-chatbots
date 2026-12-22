@@ -144,6 +144,14 @@ try {
     return response.status === 405;
   });
 
+  const n04Health = await getJson(n04Url + '/api/soul-mesh/health');
+  if (!n04Health.response.ok || n04Health.body?.nucleus !== 'N04'
+    || n04Health.body?.protocol !== 'soul-mesh/1'
+    || n04Health.body?.contractVersion !== '1.1.0'
+    || n04Health.body?.status !== 'ready') {
+    throw new Error('N04_HEALTH_IDENTITY_OR_CONTRACT_INVALID: ' + JSON.stringify(n04Health.body));
+  }
+
   const n04Driver = [
     "import * as peerClientModule from './lib/soul-mesh/peer-client.ts';",
     "const sendTo = peerClientModule.sendTo ?? peerClientModule.default?.sendTo;",
