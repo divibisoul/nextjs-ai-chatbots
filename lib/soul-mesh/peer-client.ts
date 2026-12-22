@@ -1,5 +1,5 @@
 import { randomUUID } from 'crypto';
-import { createSoulMeshNonce, signSoulMeshRequest, verifySoulMeshResponse } from './SoulMeshHmac';
+import { createSoulMeshNonce, signSoulMeshRequest, verifySoulMeshRequest, verifySoulMeshResponse } from './SoulMeshHmac';
 import type { SoulMeshMessage } from './SoulMeshProtocol';
 
 export const NUCLEUS_ID = 'N04' as const;
@@ -150,13 +150,12 @@ async function dispatchWithRetry(
       assertResponse(attemptMessage, body);
       const secretNow = process.env.SOUL_MESH_HMAC_SECRET?.trim();
       if (secretNow) {
-        verifySoulMeshResponse(
-          attemptMessage,
-          body,
-          secretNow,
-          String(body.nonce ?? ''),
-          String(body.hmac ?? ''),
-        );
+        const responseNonce = String(body.nonce ?? body.meta?.nonce ?? '').trim();
+        const responseHmac = String(body.hmac ?? '').trim();
+        const authenticated = message.target === 'N07'
+          ? verifySoulMeshResponse(attemptMessage, body, secretNow, responseNonce, responseHmac)
+          : verifySoulMeshRequest(body, secretNow, responseNonce, responseHmac);
+        if (!authenticated) throw new Error('SOUL_MESH_RESPONSE_HMAC_INVALID');
       }
 
       // Authenticate the envelope before acting on HTTP status or remote-error details.

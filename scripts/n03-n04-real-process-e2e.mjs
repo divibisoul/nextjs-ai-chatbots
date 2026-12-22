@@ -21,6 +21,7 @@ const baseEnv = {
   ...process.env,
   NODE_ENV: 'production',
   AUTH_SECRET: process.env.AUTH_SECRET || 'ci-only-not-a-production-secret',
+  AUTH_TRUST_HOST: 'true',
   POSTGRES_URL: process.env.POSTGRES_URL || 'postgresql://soulmesh:soulmesh@127.0.0.1:5432/soulmesh',
   SOUL_MESH_HMAC_SECRET: secret,
   SOUL_MESH_TOKEN: randomBytes(32).toString('hex'),
@@ -144,6 +145,14 @@ try {
     return response.status === 405;
   });
 
+  const n04Health = await getJson(n04Url + '/api/soul-mesh/health');
+  if (!n04Health.response.ok || n04Health.body?.nucleus !== 'N04'
+    || n04Health.body?.protocol !== 'soul-mesh/1'
+    || n04Health.body?.contractVersion !== '1.1.0'
+    || n04Health.body?.status !== 'ready') {
+    throw new Error('N04_HEALTH_IDENTITY_OR_CONTRACT_INVALID: ' + JSON.stringify(n04Health.body));
+  }
+
   const n04Driver = [
     "import * as peerClientModule from './lib/soul-mesh/peer-client.ts';",
     "const sendTo = peerClientModule.sendTo ?? peerClientModule.default?.sendTo;",
@@ -151,6 +160,9 @@ try {
     "const r = await sendTo('N03', 'mesh.ping', { probe: 'N03_N04_REAL_PROCESS_PAIR' }, 5000, 1);",
     "if (r.kind !== 'response' || r.source !== 'N03' || r.target !== 'N04' || r.payload?.ok !== true || r.payload?.handler !== 'N03.mesh.ping') throw new Error('N04_TO_N03_CONTRACT_OR_HMAC_FAILED: ' + JSON.stringify(r));",
     "console.log('N04_TO_N03_REAL_PROCESS_E2E_PASS ' + JSON.stringify({source:r.source,target:r.target,capability:r.capability,transport:'HTTP',requestAuthentication:'HMAC-SHA256',responseAuthentication:'HMAC-SHA256',payload:r.payload}));",
+    "const h = await sendTo('N03', 'mesh.health', { probe: 'N04_N03_SIGNED_HEALTH' }, 5000, 1);",
+    "if (h.kind !== 'response' || h.source !== 'N03' || h.target !== 'N04' || h.payload?.ok !== true || h.payload?.status !== 'online') throw new Error('N04_TO_N03_SIGNED_HEALTH_FAILED: ' + JSON.stringify(h));",
+    "console.log('N04_TO_N03_SIGNED_HEALTH_PASS ' + JSON.stringify({source:h.source,target:h.target,capability:h.capability,requestAuthentication:'HMAC-SHA256',responseAuthentication:'HMAC-SHA256',payload:h.payload}));",
   ].join('\n');
   const n04Evidence = await runClient(
     'N04 real peer client → N03 actual HTTP server',
@@ -159,7 +171,7 @@ try {
     n04Root,
     { ...baseEnv, SOUL_MESH_N03_URL: n03Url },
   );
-  if (!n04Evidence.includes('N04_TO_N03_REAL_PROCESS_E2E_PASS')) {
+  if (!n04Evidence.includes('N04_TO_N03_REAL_PROCESS_E2E_PASS') || !n04Evidence.includes('N04_TO_N03_SIGNED_HEALTH_PASS')) {
     throw new Error('N04 peer client did not produce the N04→N03 real-process pass marker.\n' + n04Evidence);
   }
 
@@ -173,6 +185,13 @@ try {
     "if (!response.ok || body.kind !== 'response' || body.source !== 'N04' || body.target !== 'N03' || body.payload?.ok !== true || body.payload?.nucleus !== 'N04') throw new Error('N03_TO_N04_CONTRACT_FAILED status=' + response.status + ' body=' + JSON.stringify(body));",
     "if (!verifySoulMeshHmac(body, secret)) throw new Error('N03_TO_N04_RESPONSE_HMAC_INVALID');",
     "console.log('N03_TO_N04_REAL_PROCESS_E2E_PASS ' + JSON.stringify({source:body.source,target:body.target,capability:body.capability,transport:'HTTP',requestAuthentication:'HMAC-SHA256',responseAuthentication:'HMAC-SHA256',payload:body.payload}));",
+    "const healthCorrelation = crypto.randomUUID();",
+    "const healthMessage = signSoulMeshMessage(createSoulMeshMessage({source:'N03',target:'N04',kind:'request',correlationId:healthCorrelation,capability:'mesh.health',payload:{probe:'N03_N04_SIGNED_HEALTH'},meta:{runtime:'nexus-aeternum-fusion',transport:'HTTP',encoding:'json',version:'1.1.0'}}), secret);",
+    "const healthResponse = await fetch(process.env.SOUL_MESH_N04_URL + '/api/soul-mesh', {method:'POST',headers:{'content-type':'application/json','authorization':'Bearer ' + process.env.SOUL_MESH_TOKEN,'x-soul-mesh-nonce':healthMessage.nonce,'x-soul-mesh-hmac':healthMessage.hmac},body:JSON.stringify(healthMessage),signal:AbortSignal.timeout(7000)});",
+    "const healthBody = await healthResponse.json();",
+    "if (!healthResponse.ok || healthBody.kind !== 'response' || healthBody.source !== 'N04' || healthBody.target !== 'N03' || healthBody.payload?.ok !== true || healthBody.payload?.status !== 'online') throw new Error('N03_TO_N04_SIGNED_HEALTH_FAILED status=' + healthResponse.status + ' body=' + JSON.stringify(healthBody));",
+    "if (!verifySoulMeshHmac(healthBody, secret)) throw new Error('N03_TO_N04_SIGNED_HEALTH_RESPONSE_HMAC_INVALID');",
+    "console.log('N03_TO_N04_SIGNED_HEALTH_PASS ' + JSON.stringify({source:healthBody.source,target:healthBody.target,capability:healthBody.capability,requestAuthentication:'HMAC-SHA256',responseAuthentication:'HMAC-SHA256',payload:healthBody.payload}));",
   ].join('\n');
   const n03Evidence = await runClient(
     'N03 authenticated client → N04 actual Next.js route',
@@ -181,7 +200,7 @@ try {
     n03Root,
     { ...baseEnv, SOUL_MESH_N04_URL: n04Url },
   );
-  if (!n03Evidence.includes('N03_TO_N04_REAL_PROCESS_E2E_PASS')) {
+  if (!n03Evidence.includes('N03_TO_N04_REAL_PROCESS_E2E_PASS') || !n03Evidence.includes('N03_TO_N04_SIGNED_HEALTH_PASS')) {
     throw new Error('N03 client did not produce the N03→N04 real-process pass marker.\n' + n03Evidence);
   }
 

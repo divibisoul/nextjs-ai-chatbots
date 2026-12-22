@@ -1,45 +1,15 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { SoulMeshMessage } from './SoulMeshProtocol';
+import { canonicalModernMeshRequest, canonicalLegacyMeshResponse } from './GoCanonicalJson';
 
 const MAX_CLOCK_SKEW_MS = 30_000;
 
 function canonicalN07Request(message: SoulMeshMessage, nonce: string): string {
-  return JSON.stringify({
-    protocol: message.protocol,
-    contractVersion: message.contractVersion,
-    id: message.id,
-    correlationId: message.correlationId,
-    source: message.source,
-    target: message.target,
-    kind: message.kind,
-    capability: message.capability ?? '',
-    payload: message.payload,
-    timestamp: message.timestamp,
-    transport: message.meta?.transport,
-    meta: message.meta,
-    nonce,
-  });
+  return canonicalModernMeshRequest(message, nonce);
 }
 
-function canonicalLegacyResponse(
-  response: SoulMeshMessage,
-  nonce: string,
-): string {
-  return JSON.stringify({
-    version: '1.0',
-    contractVersion: response.contractVersion,
-    messageId: response.id,
-    source: response.source,
-    target: response.target,
-    timestamp: response.timestamp,
-    nonce,
-    correlationId: response.correlationId,
-    type: response.kind === 'error' ? 'ERROR' : 'TASK_RESULT',
-    payload: {
-      capability: response.capability ?? '',
-      payload: response.payload ?? {},
-    },
-  });
+function canonicalLegacyResponse(response: SoulMeshMessage, nonce: string): string {
+  return canonicalLegacyMeshResponse(response, nonce);
 }
 
 export function createSoulMeshNonce(): string {
@@ -87,6 +57,38 @@ export function verifySoulMeshRequest(
   } catch {
     return false;
   }
+}
+
+export function signCanonicalSoulMeshResponse(
+  request: SoulMeshMessage,
+  payload: unknown,
+  kind: 'response' | 'error',
+  secret: string,
+): { message: SoulMeshMessage & { nonce: string; hmac: string }; nonce: string; hmac: string } {
+  const nonce = createSoulMeshNonce();
+  const base: SoulMeshMessage = {
+    protocol: request.protocol,
+    contractVersion: request.contractVersion,
+    id: randomBytes(16).toString('hex'),
+    correlationId: request.correlationId,
+    source: request.target,
+    target: request.source,
+    kind,
+    capability: request.capability,
+    payload,
+    timestamp: Date.now(),
+    meta: {
+      runtime: 'nextjs-ai-chatbots',
+      transport: 'HTTP',
+      encoding: 'json',
+      version: request.contractVersion,
+      nonce,
+      traceId: request.meta?.traceId ?? request.correlationId,
+    },
+  };
+  const hmac = digest(canonicalN07Request({ ...base, nonce }, nonce), secret);
+  const message = { ...base, nonce, hmac };
+  return { message, nonce, hmac };
 }
 
 export function signSoulMeshResponse(

@@ -8,7 +8,7 @@ import { createN04MeshHandler } from '@/lib/soul-mesh/endpoint';
 import { N04_RESIDENT_AGENT } from '@/lib/soul-mesh/N04ResidentAgent';
 import { describeBrowserUseAdapter } from '@/lib/soul-core/BrowserUseAdapter';
 import {
-  signSoulMeshResponse,
+  signCanonicalSoulMeshResponse,
   verifySoulMeshRequest,
 } from '@/lib/soul-mesh/SoulMeshHmac';
 
@@ -63,7 +63,7 @@ function meshResponse(
   const secret = process.env.SOUL_MESH_HMAC_SECRET?.trim();
   if (!secret) return base;
 
-  const signed = signSoulMeshResponse(message, payload, kind, secret);
+  const signed = signCanonicalSoulMeshResponse(message, payload, kind, secret);
   return {
     ...signed.message,
     nonce: signed.nonce,
@@ -153,6 +153,7 @@ export async function POST(request: Request) {
           ok: true,
           nucleus: 'N04',
           handler: capability,
+          status: 'online',
           processedAt: Date.now(),
           runtime: 'nextjs-ai-chatbots',
           contractVersion: '1.1.0',
