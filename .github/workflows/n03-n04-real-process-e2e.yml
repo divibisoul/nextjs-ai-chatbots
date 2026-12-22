@@ -11,6 +11,7 @@ on:
       - 'lib/soul-mesh/SoulMeshHmac.ts'
       - 'app/api/soul-mesh/route.ts'
       - 'app/api/soul-mesh/health/route.ts'
+      - 'middleware.ts'
       - 'scripts/n03-n04-real-process-e2e.mjs'
       - '.github/workflows/n03-n04-real-process-e2e.yml'
   workflow_dispatch:
