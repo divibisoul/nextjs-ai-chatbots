@@ -6,6 +6,7 @@ on:
       - 'lib/soul-mesh/GoCanonicalJson.ts'
       - 'lib/soul-mesh/SoulMeshHmac.ts'
       - 'lib/soul-mesh/SoulMeshHmac.test.ts'
+      - 'app/api/soul-mesh/route.ts'
       - 'scripts/ts-extension-loader.mjs'
       - '.github/workflows/n04-n07-hmac-conformance.yml'
 
