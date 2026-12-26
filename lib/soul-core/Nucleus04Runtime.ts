@@ -4,7 +4,8 @@ import { generateText, type UIMessageStreamWriter } from 'ai';
 import type { Session } from 'next-auth';
 import { myProvider } from '@/lib/ai/providers';
 import { nucleus04Processor, Nucleus04Processor, type Nucleus04Context } from './Nucleus04Processor';
-import { createNucleus04Tools, type Nucleus04ToolContext, type Nucleus04ToolId } from './Nucleus04ToolRegistry';
+import { createNucleus04Tools, NUCLEUS_04_TOOL_IDS, type Nucleus04ToolContext, type Nucleus04ToolId } from './Nucleus04ToolRegistry';
+import { withN04ToolExecutionEvidence } from './N04ToolExecutionEvidence';
 import { sendTo } from '@/lib/soul-mesh/peer-client';
 import type { ChatMessage } from '@/lib/types';
 
@@ -13,6 +14,14 @@ type ExecutableTool = { execute?: (input: unknown, options?: unknown) => unknown
 export function createNucleus04Runtime(context: Nucleus04ToolContext) {
   const processor = new Nucleus04Processor();
   const tools = createNucleus04Tools(context) as Record<Nucleus04ToolId, ExecutableTool>;
+
+  // Instrument the existing tool objects in place; their ownership and return values stay native.
+  for (const toolId of NUCLEUS_04_TOOL_IDS) {
+    const selected = tools[toolId];
+    if (typeof selected?.execute !== 'function') continue;
+    const originalExecute = selected.execute.bind(selected);
+    selected.execute = withN04ToolExecutionEvidence(toolId, originalExecute, context, processor);
+  }
 
   processor.registerHandler('tool-execution', async (input) => {
     const request = input as { tool?: Nucleus04ToolId; arguments?: unknown };
