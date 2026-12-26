@@ -137,7 +137,11 @@ export async function POST(request: Request) {
 
     const stream = createUIMessageStream({
       execute: ({ writer: dataStream }) => {
-        const nucleus04Runtime = createNucleus04Runtime({ session, dataStream });
+        const nucleus04Runtime = createNucleus04Runtime({
+          session,
+          dataStream,
+          metadata: { source: 'N04_CHAT', correlationId: message.id, traceId: id },
+        });
         const nucleus04Tools = nucleus04Runtime.tools;
         const result = streamText({
           model: myProvider.languageModel(selectedChatModel),

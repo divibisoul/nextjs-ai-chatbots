@@ -8,9 +8,32 @@ import { requestSuggestions } from '@/lib/ai/tools/request-suggestions';
 import { describeGeminiSkill, listGeminiSkills } from '@/lib/soul-mesh/GeminiSkillsCatalog';
 import { runBrowserUse, type BrowserUseRequest } from './BrowserUseAdapter';
 
+export interface N04ToolExecutionObservation {
+  execution_id: string;
+  nucleus: 'N04';
+  capability: 'tool-execution';
+  tool_id: string;
+  correlation_id: string;
+  trace_id: string;
+  source: { system: 'N04'; module: 'Nucleus04Runtime'; version: '1.0.0' };
+  authorization: { context: 'CHAT_SESSION'; session_present: boolean; tool_policy_decision: 'NOT_EVALUATED_BY_N04_WRAPPER' };
+  artifact?: { id: string; version?: string };
+  started_at: string;
+  completed_at: string;
+  duration_ms: number;
+  outcome: 'SUCCEEDED' | 'FAILED';
+  result_type?: string;
+  error?: { name: string; message: string };
+  evidence_scope: 'PROCESS_LOCAL';
+  /** The unmodified tool result is supplied to the observer but is not retained in the evidence record. */
+  result?: unknown;
+}
+
 export interface Nucleus04ToolContext {
   session: Session;
   dataStream: UIMessageStreamWriter<ChatMessage>;
+  metadata?: Record<string, unknown>;
+  onToolExecutionEvidence?: (observation: N04ToolExecutionObservation) => void | Promise<void>;
 }
 
 /**
