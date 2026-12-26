@@ -42,7 +42,7 @@ export function withN04ToolExecutionEvidence(
       correlation_id: correlationId,
       trace_id: traceId,
       source: { system: 'N04' as const, module: 'Nucleus04Runtime' as const, version: '1.0.0' as const },
-      authorization: { session_present: Boolean(context.session?.user) },
+      authorization: { context: 'CHAT_SESSION' as const, session_present: Boolean(context.session?.user), tool_policy_decision: 'NOT_EVALUATED_BY_N04_WRAPPER' as const },
       artifact: artifactReference(input),
       started_at: new Date(started).toISOString(),
       evidence_scope: 'PROCESS_LOCAL' as const,
