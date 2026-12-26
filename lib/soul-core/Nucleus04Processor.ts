@@ -41,6 +41,7 @@ export class Nucleus04Processor {
   private readonly handlers = new Map<string, Nucleus04CapabilityHandler>();
   private readonly successfulInvocations = new Map<string, { count: number; lastSuccessfulAt: string }>();
   private readonly executionEvidence: Array<Record<string, unknown>> = [];
+  private droppedExecutionEvidence = 0;
   private evidenceObserverFailures = 0;
   private pilot?: Nucleus04Pilot;
 
@@ -109,14 +110,21 @@ export class Nucleus04Processor {
     this.evidenceObserverFailures += 1;
   }
 
-  /** Process-local append-only observation buffer; it is not durable storage. */
+  /** Bounded process-local retention window; older records are counted when evicted. */
   recordExecutionEvidence(evidence: Record<string, unknown>): void {
     this.executionEvidence.push({ ...evidence });
-    if (this.executionEvidence.length > 500) this.executionEvidence.shift();
+    if (this.executionEvidence.length > 500) {
+      this.executionEvidence.shift();
+      this.droppedExecutionEvidence += 1;
+    }
   }
 
   executionEvidenceSnapshot(): readonly Record<string, unknown>[] {
     return this.executionEvidence.map(evidence => ({ ...evidence }));
+  }
+
+  executionEvidenceStatus(): { retained: number; dropped: number; scope: 'PROCESS_LOCAL' } {
+    return { retained: this.executionEvidence.length, dropped: this.droppedExecutionEvidence, scope: 'PROCESS_LOCAL' };
   }
 
   executionSnapshot(capability: Nucleus04Capability): {
