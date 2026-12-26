@@ -34,7 +34,9 @@ test('N04 wraps the real tool executor without changing its result and emits pro
   assert.equal(event.correlation_id, 'corr-1');
   assert.equal(event.trace_id, 'trace-1');
   assert.equal(event.source.module, 'Nucleus04Runtime');
+  assert.equal(event.authorization.context, 'CHAT_SESSION');
   assert.equal(event.authorization.session_present, true);
+  assert.equal(event.authorization.tool_policy_decision, 'NOT_EVALUATED_BY_N04_WRAPPER');
   assert.deepEqual(event.artifact, { id: 'doc-7', version: 'v2' });
   assert.equal(event.outcome, 'SUCCEEDED');
   assert.deepEqual(event.result, result);
