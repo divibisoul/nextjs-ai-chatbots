@@ -77,6 +77,7 @@ export class Nucleus04Processor {
       throw new Error(`Unsupported Nucleus 04 capability: ${request.capability}`);
     }
 
+    const invocationCountBefore = this.successfulInvocations.get(request.capability)?.count ?? 0;
     let result: unknown;
     if (request.capability === 'ai-pilot') {
       if (!this.pilot) throw new Error('No AI pilot is connected to Nucleus 04');
@@ -89,7 +90,8 @@ export class Nucleus04Processor {
       result = await handler(request.input, context);
     }
 
-    this.recordSuccessfulInvocation(request.capability);
+    const invocationCountAfter = this.successfulInvocations.get(request.capability)?.count ?? 0;
+    if (invocationCountAfter === invocationCountBefore) this.recordSuccessfulInvocation(request.capability);
     return result;
   }
 
