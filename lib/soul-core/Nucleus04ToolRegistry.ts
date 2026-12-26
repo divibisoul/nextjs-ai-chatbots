@@ -16,7 +16,7 @@ export interface N04ToolExecutionObservation {
   correlation_id: string;
   trace_id: string;
   source: { system: 'N04'; module: 'Nucleus04Runtime'; version: '1.0.0' };
-  authorization: { session_present: boolean };
+  authorization: { context: 'CHAT_SESSION'; session_present: boolean; tool_policy_decision: 'NOT_EVALUATED_BY_N04_WRAPPER' };
   artifact?: { id: string; version?: string };
   started_at: string;
   completed_at: string;
