@@ -46,6 +46,7 @@ test('N04 wraps the real tool executor without changing its result and emits pro
   assert.equal(stored.trace_id, 'trace-1');
   assert.equal(stored.outcome, 'SUCCEEDED');
   assert.equal(stored.evidence_scope, 'PROCESS_LOCAL');
+  assert.deepEqual(processor.executionEvidenceStatus(), { retained: 1, dropped: 0, scope: 'PROCESS_LOCAL' });
 });
 
 test('N04 records failure provenance and preserves the original tool error', async () => {
