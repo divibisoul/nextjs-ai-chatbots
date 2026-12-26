@@ -39,6 +39,8 @@ export class Nucleus04Processor {
   readonly id = 'nucleus-04' as const;
   readonly capabilities = NUCLEUS_04_CAPABILITIES;
   private readonly handlers = new Map<string, Nucleus04CapabilityHandler>();
+  private readonly successfulInvocations = new Map<string, { count: number; lastSuccessfulAt: string }>();
+  private evidenceObserverFailures = 0;
   private pilot?: Nucleus04Pilot;
 
   registerHandler(capability: Nucleus04Capability, handler: Nucleus04CapabilityHandler) {
@@ -75,17 +77,48 @@ export class Nucleus04Processor {
       throw new Error(`Unsupported Nucleus 04 capability: ${request.capability}`);
     }
 
+    let result: unknown;
     if (request.capability === 'ai-pilot') {
       if (!this.pilot) throw new Error('No AI pilot is connected to Nucleus 04');
-      return this.pilot.execute(request.input, context);
+      result = await this.pilot.execute(request.input, context);
+    } else {
+      const handler = this.handlers.get(request.capability);
+      if (!handler) {
+        throw new Error(`Capability is registered but has no runtime handler: ${request.capability}`);
+      }
+      result = await handler(request.input, context);
     }
 
-    const handler = this.handlers.get(request.capability);
-    if (!handler) {
-      throw new Error(`Capability is registered but has no runtime handler: ${request.capability}`);
-    }
+    this.recordSuccessfulInvocation(request.capability);
+    return result;
+  }
 
-    return handler(request.input, context);
+  /** Records a successful invocation performed by a native tool adapter outside processor.execute(). */
+  recordSuccessfulInvocation(capability: Nucleus04Capability): void {
+    const previous = this.successfulInvocations.get(capability);
+    this.successfulInvocations.set(capability, {
+      count: (previous?.count ?? 0) + 1,
+      lastSuccessfulAt: new Date().toISOString(),
+    });
+  }
+
+  recordEvidenceObserverFailure(): void {
+    this.evidenceObserverFailures += 1;
+  }
+
+  executionSnapshot(capability: Nucleus04Capability): {
+    successfulInvocations: number;
+    lastSuccessfulAt: string | null;
+    evidenceObserverFailures: number;
+    scope: 'PROCESS_LOCAL';
+  } {
+    const observed = this.successfulInvocations.get(capability);
+    return {
+      successfulInvocations: observed?.count ?? 0,
+      lastSuccessfulAt: observed?.lastSuccessfulAt ?? null,
+      evidenceObserverFailures: this.evidenceObserverFailures,
+      scope: 'PROCESS_LOCAL',
+    };
   }
 
   accept(request: Nucleus04Request): Nucleus04Result {
