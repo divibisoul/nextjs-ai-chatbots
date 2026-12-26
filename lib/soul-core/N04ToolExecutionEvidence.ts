@@ -29,7 +29,7 @@ export function withN04ToolExecutionEvidence(
   execute: ToolExecutor,
   context: Nucleus04ToolContext,
   processor: Nucleus04Processor,
-): ToolExecutor {
+): (input: unknown, options?: unknown) => Promise<unknown> {
   return async (input, options) => {
     const started = Date.now();
     const correlationId = metadataString(context.metadata, 'correlationId') ?? crypto.randomUUID();
