@@ -10,6 +10,8 @@ export interface N04CapabilityState {
   successfulInvocations: number;
   lastSuccessfulExecutionAt: string | null;
   evidenceObserverFailures: number;
+  evidenceRetained: number;
+  evidenceDropped: number;
   evidenceScope: 'PROCESS_LOCAL';
 }
 
@@ -20,6 +22,7 @@ export interface N04CapabilityState {
  */
 export function getN04CapabilityState(processor: Nucleus04Processor = nucleus04Processor): N04CapabilityState[] {
   const registered = new Set(processor.registeredCapabilities());
+  const evidenceStatus = processor.executionEvidenceStatus();
   return processor.capabilities.map((capability) => {
     const execution = processor.executionSnapshot(capability);
     const executionObserved = execution.successfulInvocations > 0;
@@ -31,6 +34,8 @@ export function getN04CapabilityState(processor: Nucleus04Processor = nucleus04P
       successfulInvocations: execution.successfulInvocations,
       lastSuccessfulExecutionAt: execution.lastSuccessfulAt,
       evidenceObserverFailures: execution.evidenceObserverFailures,
+      evidenceRetained: evidenceStatus.retained,
+      evidenceDropped: evidenceStatus.dropped,
       evidenceScope: execution.scope,
     };
   });
