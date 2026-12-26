@@ -60,17 +60,18 @@ export function withN04ToolExecutionEvidence(
     try {
       const result = await execute(input, options);
       processor.recordSuccessfulInvocation('tool-execution');
-      await notify({
+      const evidence: N04ToolExecutionObservation = {
         ...base,
         completed_at: new Date().toISOString(),
         duration_ms: Date.now() - started,
         outcome: 'SUCCEEDED',
         result_type: result === null ? 'null' : Array.isArray(result) ? 'array' : typeof result,
-        result,
-      });
+      };
+      processor.recordExecutionEvidence(evidence as unknown as Record<string, unknown>);
+      await notify({ ...evidence, result });
       return result;
     } catch (error) {
-      await notify({
+      const evidence: N04ToolExecutionObservation = {
         ...base,
         completed_at: new Date().toISOString(),
         duration_ms: Date.now() - started,
@@ -79,7 +80,9 @@ export function withN04ToolExecutionEvidence(
           name: error instanceof Error ? error.name : 'UnknownError',
           message: error instanceof Error ? error.message : 'Unknown tool execution error',
         },
-      });
+      };
+      processor.recordExecutionEvidence(evidence as unknown as Record<string, unknown>);
+      await notify(evidence);
       throw error;
     }
   };
