@@ -40,6 +40,7 @@ export class Nucleus04Processor {
   readonly capabilities = NUCLEUS_04_CAPABILITIES;
   private readonly handlers = new Map<string, Nucleus04CapabilityHandler>();
   private readonly successfulInvocations = new Map<string, { count: number; lastSuccessfulAt: string }>();
+  private readonly executionEvidence: Array<Record<string, unknown>> = [];
   private evidenceObserverFailures = 0;
   private pilot?: Nucleus04Pilot;
 
@@ -106,6 +107,16 @@ export class Nucleus04Processor {
 
   recordEvidenceObserverFailure(): void {
     this.evidenceObserverFailures += 1;
+  }
+
+  /** Process-local append-only observation buffer; it is not durable storage. */
+  recordExecutionEvidence(evidence: Record<string, unknown>): void {
+    this.executionEvidence.push({ ...evidence });
+    if (this.executionEvidence.length > 500) this.executionEvidence.shift();
+  }
+
+  executionEvidenceSnapshot(): readonly Record<string, unknown>[] {
+    return this.executionEvidence.map(evidence => ({ ...evidence }));
   }
 
   executionSnapshot(capability: Nucleus04Capability): {
