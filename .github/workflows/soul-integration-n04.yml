@@ -5,6 +5,20 @@ concurrency:
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - 'ro-ciclo-05/n04-tool-execution-evidence-2026-12-26'
+    paths:
+      - 'lib/soul-core/Nucleus04Processor.ts'
+      - 'lib/soul-core/N04CapabilityState.ts'
+      - 'lib/soul-core/N04ToolExecutionEvidence.ts'
+      - 'lib/soul-core/Nucleus04Runtime.ts'
+      - 'lib/soul-core/Nucleus04ToolRegistry.ts'
+      - 'lib/soul-core/N04CapabilityState.test.ts'
+      - 'lib/soul-core/N04ToolExecutionEvidence.test.ts'
+      - 'app/(chat)/api/chat/route.ts'
+      - 'package.json'
+      - '.github/workflows/soul-integration-n04.yml'
 
 permissions:
   contents: read
@@ -17,6 +31,16 @@ jobs:
           submodules: recursive
       - name: Validate SOUL identity
         run: test -s SOUL_ECOSYSTEM.md
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+      - name: Install dependencies
+        run: corepack enable && pnpm install --frozen-lockfile
+      - name: Verify N04 execution provenance regressions
+        run: pnpm exec tsx --test lib/soul-core/Nucleus04Processor.test.ts lib/soul-core/N04CapabilityState.test.ts lib/soul-core/N04ToolExecutionEvidence.test.ts
+      - name: TypeScript validation
+        run: pnpm exec tsc --noEmit
       - name: Validate submodules
         shell: bash
         run: |
