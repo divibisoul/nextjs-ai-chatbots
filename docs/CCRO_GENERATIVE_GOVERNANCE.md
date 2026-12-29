@@ -54,3 +54,19 @@ Output: execution receipt, action and tool identity, input/output hashes, step r
 
 ## Optimization acceptance
 Require direct tests for authorization, side effects, provenance, idempotency, cancellation, partial failure, workflow dependencies, artifact binding and UI projection. Integrated status requires a real tool transaction with a correlated receipt; durable scheduling requires restart/recovery proof.
+
+
+## Cross-cutting addendum — perspective exchange and retrospective evidence for tools
+
+**State:** proposed N04-specific application; no UI or runtime promotion is implied.  
+**Source:** current SOUL/CC–RO direction received 2026-12-28; technical synthesis, not a verbatim history export.
+
+- Preserve distinct perspectives about a tool request: caller intent, tool owner's contract, authorization decision, runtime result and reviewer interpretation. Do not collapse them into one status.
+- Compare the relevant perspectives in both directions and record the third result as an execution/evidence artifact with its own identity, correlation and provenance.
+- A capability label, UI card, workflow node or missing handler is a GAP/UNKNOWN until its owner, schema, permission, implementation, dependencies, side effects and test are identified.
+- A gap can branch into investigations across registry, handler, authorization, session, browser/tool dependency, artifact, worker, queue and persistence. Follow dependencies in both directions without inventing missing behavior.
+- New understanding must revisit affected earlier tool contracts and UI projections append-only. Preserve historical intent and prior receipts; do not rewrite an earlier UI event as if a tool transaction had occurred.
+- Keep UI as projection only. EXECUTED/VALIDATED requires an owner-issued receipt and evidence; a click, queue entry, HTTP 200 or display label is not a transaction.
+- Record tool ID/version, actor/session, authorization, normalized input, input/output artifact hashes, action, correlation, timing, partial failure, cancellation and rollback/compensation evidence where available.
+
+**Acceptance:** bidirectional traces, identified third artifact, explicit gap branches, direct tool transaction tests, authorization/provenance/correlation tests, and UI non-promotion tests.
