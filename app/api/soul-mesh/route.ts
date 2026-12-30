@@ -1,3 +1,4 @@
+import {EVENT as N01_EVENT,CONTROL as N01_CONTROL,receiveN01Circulation,n01CirculationReady} from '@/lib/soul-mesh/N01CirculationReceiver';
 import { geminiSkillsConfigured } from '@/lib/soul-mesh/GeminiSkillsCatalog';
 import { NextResponse } from 'next/server';
 import { auth } from '@/app/(auth)/auth';
@@ -94,6 +95,7 @@ function discoveryPayload(message: SoulMeshMessage) {
     'schedule.task',
     'mesh.resident.describe@1.0.0',
     'browser.automation.browser-use@1.0.0',
+    ...(n01CirculationReady()?[N01_EVENT,N01_CONTROL]:[]),
   ];
 
   const browserUse = describeBrowserUseAdapter();
@@ -137,6 +139,14 @@ export async function POST(request: Request) {
 
   try {
     const capability = message.capability?.trim() ?? '';
+    // Isolated machine observations only. All historical user tools keep the session barrier.
+    if(capability===N01_EVENT||capability===N01_CONTROL){
+      if(authorization!=='hmac'||Buffer.byteLength(process.env.SOUL_MESH_HMAC_SECRET||'')<32||request.headers.get('x-soul-correlation-id')!==message.correlationId)
+        return NextResponse.json(meshResponse(message,{code:'CIRCULATION_MESH_HMAC_OR_CORRELATION_REQUIRED'},'error'),{status:401});
+      try{return NextResponse.json(meshResponse(message,await receiveN01Circulation(message)),{status:200});}
+      catch(error){const e=error as Error & {status?:number};return NextResponse.json(meshResponse(message,{code:e.message},'error'),{status:e.status??502});}
+    }
+
 
     if (message.kind === 'request' && capability === 'mesh.resident.describe@1.0.0') {
       return NextResponse.json(meshResponse(message, N04_RESIDENT_AGENT), { status: 200 });
