@@ -1,10 +1,13 @@
 import type { ChatMessage } from '@/lib/types';
+import {sendToWithCorrelation} from '../soul-mesh/peer-client';
+import {saraMeshConfigured,saraMeshMode,selectSaraMesh,saraMeshRelay,saraMeshRoute,saraShadowRead} from './SaraMeshRouting';
+const send=async(cap:string,payload:Record<string,unknown>,corr:string)=>(await sendToWithCorrelation('N01',cap,payload,corr,corr,17000,1)).payload;
 
 const BASE_URL = () => (process.env.SARA_BASE_URL ?? '').trim().replace(/\/$/, '');
 const TOKEN = () => (process.env.SARA_API_TOKEN ?? '').trim();
 
 export function saraConfigured(): boolean {
-  return Boolean(BASE_URL() && TOKEN());
+  return saraMeshConfigured(Boolean(BASE_URL() && TOKEN()));
 }
 
 export function saraChatEnabled(): boolean {
@@ -78,9 +81,28 @@ export type SaraCycleResponse = {
   execution_report?: SaraCycleExecutionReport;
 } & Record<string, unknown>;
 
+function validateSaraCycle(payload:unknown):SaraCycleResponse {
+  if (!payload || typeof payload !== 'object' || payload === null || Array.isArray(payload)) {
+      throw new Error('SARA_INVALID_CYCLE_RESPONSE');
+    }
+    const record = payload as Record<string, unknown>;
+    const cycleIdValue = record.cycle_id;
+    const finalStateValue = record.final_state;
+    if (typeof cycleIdValue !== 'string' || typeof finalStateValue !== 'string') {
+      throw new Error('SARA_INVALID_CYCLE_RESPONSE');
+    }
+    const executionReport = record.execution_report;
+    if (executionReport !== undefined && (typeof executionReport !== 'object' || executionReport === null || Array.isArray(executionReport))) {
+      throw new Error('SARA_INVALID_CYCLE_EXECUTION_REPORT');
+    }
+    return record as SaraCycleResponse;
+}
+
 export async function saraCycle(input: string, cycleId?: string, context?: SaraCycleContext): Promise<SaraCycleResponse> {
   if (!saraConfigured()) throw new Error('SARA_NOT_CONFIGURED');
   if (!input.trim()) throw new Error('SARA_INPUT_REQUIRED');
+  if(selectSaraMesh('sara.cycle@1.0.0')){const corr=cycleId?.trim()||crypto.randomUUID();return validateSaraCycle(await saraMeshRelay(send,'sara.cycle@1.0.0',{input,cycle_id:corr,...(context?{context}:{})},corr));}
+  if(!BASE_URL()||!TOKEN())throw new Error('SARA_NOT_CONFIGURED');
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 30_000);
@@ -106,20 +128,7 @@ export async function saraCycle(input: string, cycleId?: string, context?: SaraC
         : 'HTTP_' + response.status;
       throw new Error('SARA_HTTP_' + response.status + ':' + detail);
     }
-    if (!payload || typeof payload !== 'object' || payload === null || Array.isArray(payload)) {
-      throw new Error('SARA_INVALID_CYCLE_RESPONSE');
-    }
-    const record = payload as Record<string, unknown>;
-    const cycleIdValue = record.cycle_id;
-    const finalStateValue = record.final_state;
-    if (typeof cycleIdValue !== 'string' || typeof finalStateValue !== 'string') {
-      throw new Error('SARA_INVALID_CYCLE_RESPONSE');
-    }
-    const executionReport = record.execution_report;
-    if (executionReport !== undefined && (typeof executionReport !== 'object' || executionReport === null || Array.isArray(executionReport))) {
-      throw new Error('SARA_INVALID_CYCLE_EXECUTION_REPORT');
-    }
-    return record as SaraCycleResponse;
+    return validateSaraCycle(payload);
   } finally {
     clearTimeout(timer);
   }
@@ -134,12 +143,15 @@ type SaraRequestOptions = {
 };
 
 async function saraRequest(path: string, options: SaraRequestOptions = {}): Promise<unknown> {
+  const correlationId=options.correlationId?.trim()||crypto.randomUUID();
+  const mapping=saraMeshRoute(path,options.body);
+  if(saraMeshMode()==='active'&&!mapping)throw new Error('SARA_MESH_ROUTE_UNSUPPORTED');
+  if(mapping&&selectSaraMesh(mapping.capability))return saraMeshRelay(send,mapping.capability,mapping.payload,correlationId);
   const baseUrl = BASE_URL();
   const token = TOKEN();
   const requiresAuth = options.auth !== false;
   if (!baseUrl || (requiresAuth && !token)) throw new Error('SARA_NOT_CONFIGURED');
 
-  const correlationId = options.correlationId?.trim() || crypto.randomUUID();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 15_000);
   try {
@@ -169,6 +181,7 @@ async function saraRequest(path: string, options: SaraRequestOptions = {}): Prom
     }
     const echoed = response.headers.get('X-Correlation-ID');
     if (echoed && echoed !== correlationId) throw new Error('SARA_CORRELATION_ID_MISMATCH');
+    if(mapping&&(options.method??'GET')==='GET')await saraShadowRead(send,mapping.capability,mapping.payload,correlationId,payload as Record<string,unknown>);
     return payload;
   } finally {
     clearTimeout(timer);
@@ -179,12 +192,12 @@ export async function saraHealth(): Promise<Record<string, unknown>> {
   return (await saraRequest('/health', { auth: false })) as Record<string, unknown>;
 }
 
-export async function saraCapabilities(): Promise<Record<string, unknown>> {
-  return (await saraRequest('/v1/capabilities', { correlationId: crypto.randomUUID() })) as Record<string, unknown>;
+export async function saraCapabilities(correlationId?:string): Promise<Record<string, unknown>> {
+  return (await saraRequest('/v1/capabilities', { correlationId: correlationId??crypto.randomUUID() })) as Record<string, unknown>;
 }
 
-export async function saraState(): Promise<Record<string, unknown>> {
-  return (await saraRequest('/v1/state', { correlationId: crypto.randomUUID() })) as Record<string, unknown>;
+export async function saraState(correlationId?:string): Promise<Record<string, unknown>> {
+  return (await saraRequest('/v1/state', { correlationId: correlationId??crypto.randomUUID() })) as Record<string, unknown>;
 }
 
 export async function saraAudit(input: string, correlationId?: string, context?: SaraCycleContext): Promise<Record<string, unknown>> {
@@ -211,4 +224,20 @@ export async function saraTrace(cycleId: string): Promise<Record<string, unknown
   return (await saraRequest('/v1/trace/' + encodeURIComponent(id), {
     correlationId: id,
   })) as Record<string, unknown>;
+}
+
+import {saraCCROMeshRequest} from './SaraMeshRouting';
+
+export function saraDescribeCCRO(correlationId:string):Promise<Record<string,unknown>>{
+ return saraCCROMeshRequest(send,'describe',{},correlationId);
+}
+export function saraTransitionCCRO(currentState:string,nextState:string,evidence:Record<string,unknown>,correlationId:string):Promise<Record<string,unknown>>{
+ return saraCCROMeshRequest(send,'transition',{current_state:currentState,next_state:nextState,evidence},correlationId);
+}
+export function saraReopenCCRO(currentState:string,targetState:string,reason:string,provenanceRefs:string[],correlationId:string):Promise<Record<string,unknown>>{
+ return saraCCROMeshRequest(send,'reopen',{current_state:currentState,target_state:targetState,reason,provenance_refs:provenanceRefs},correlationId);
+}
+
+export function saraValidateCCRO(correlationId:string):Promise<Record<string,unknown>>{
+ return saraCCROMeshRequest(send,'validate',{},correlationId);
 }

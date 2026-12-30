@@ -1,5 +1,6 @@
+import { signGoRequest, verifyGoLegacyResponse } from './GoMeshCanonical';
 import { randomUUID } from 'crypto';
-import { createSoulMeshNonce, signSoulMeshRequest, verifySoulMeshResponse } from './SoulMeshHmac';
+import { createSoulMeshNonce, signSoulMeshRequest, verifySoulMeshResponse, verifySoulMeshMessage } from './SoulMeshHmac';
 import type { SoulMeshMessage } from './SoulMeshProtocol';
 
 export const NUCLEUS_ID = 'N04' as const;
@@ -73,10 +74,11 @@ async function attempt(
       'x-soul-correlation-id': message.correlationId,
     };
 
+    if (token) headers.authorization = `Bearer ${token}`;
     if (secret && nonce) {
       if (Buffer.byteLength(secret, 'utf8') < 32) throw new Error('SOUL_MESH_HMAC_SECRET_TOO_SHORT');
       headers['x-soul-mesh-nonce'] = nonce;
-      headers['x-soul-mesh-hmac'] = signSoulMeshRequest(message, secret, nonce);
+      headers['x-soul-mesh-hmac'] = message.target==='N07'?signGoRequest(message,secret,nonce):signSoulMeshRequest(message, secret, nonce);
     } else if (token) {
       headers.authorization = `Bearer ${token}`;
     } else if (process.env.NODE_ENV === 'production') {
@@ -150,13 +152,12 @@ async function dispatchWithRetry(
       assertResponse(attemptMessage, body);
       const secretNow = process.env.SOUL_MESH_HMAC_SECRET?.trim();
       if (secretNow) {
-        verifySoulMeshResponse(
-          attemptMessage,
-          body,
-          secretNow,
-          String(body.nonce ?? ''),
-          String(body.hmac ?? ''),
-        );
+        const nonce=String(body.nonce??body.meta?.nonce??''), hmac=String(body.hmac??'');
+        const modern=message.target==='N05'||message.target==='N06';
+        const authenticated=message.target==='N07'?verifyGoLegacyResponse(attemptMessage,body,secretNow):modern
+          ? verifySoulMeshMessage(body,secretNow,nonce,hmac)
+          : verifySoulMeshResponse(attemptMessage,body,secretNow,nonce,hmac);
+        if(!authenticated)throw new Error('SOUL_MESH_RESPONSE_HMAC_INVALID');
       }
 
       // Authenticate the envelope before acting on HTTP status or remote-error details.
