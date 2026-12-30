@@ -1,3 +1,4 @@
+import { signGoLegacyResponse } from './GoMeshCanonical';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { SoulMeshMessage } from './SoulMeshProtocol';
 
@@ -115,7 +116,7 @@ export function signSoulMeshResponse(
     },
   };
   const nonce = createSoulMeshNonce();
-  const hmac = digest(canonicalLegacyResponse(message, nonce), secret);
+  const hmac = request.source==='N07'?signGoLegacyResponse(message,secret,nonce):digest(canonicalLegacyResponse(message, nonce), secret);
   return { message, nonce, hmac };
 }
 

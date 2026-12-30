@@ -1,11 +1,12 @@
 name: N03-N04 Real Process E2E
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: N03-N04 Real Process E2E-${{ github.ref }}
   cancel-in-progress: true
 
 on:
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
