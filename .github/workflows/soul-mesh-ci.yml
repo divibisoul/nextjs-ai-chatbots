@@ -12,6 +12,7 @@ on:
       - 'lib/sara/SaraMeshRouting.ts'
       - 'lib/sara/SaraMeshRuntimeBoundary.test.mjs'
       - '.github/workflows/soul-mesh-ci.yml'
+      - '.github/workflows/n03-n04-real-process-e2e.yml'
 
 permissions:
   contents: read
